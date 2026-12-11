@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Search, Hexagon, Sparkle, Menu, X, ArrowLeft } from "lucide-react";
+import { Search, Hexagon, Sparkle, Menu, X, ArrowLeft, AlertCircle } from "lucide-react";
 import { useWalletAuth } from "@/hooks/useWalletAuth";
 import { WalletButton } from "./WalletButton";
+import { LoginButton } from "./LoginButton";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -21,22 +22,24 @@ export function DashboardTopbar({ searchQuery, setSearchQuery, isSidebarOpen, to
     isConnected,
     isLoggedIn,
     isLoading,
+    error,
+    setError,
+    autoLoginAttemptedRef,
     connectWallet,
     login,
     logout
   } = useWalletAuth();
 
-  // Auto login when wallet connects
+  // Auto login ONCE when wallet connects (prevents infinite retry loops on error/reject)
   useEffect(() => {
-    if (isConnected && !isLoggedIn && !isLoading) {
+    if (isConnected && !isLoggedIn && !isLoading && !autoLoginAttemptedRef.current) {
       console.log("🔄 [TOPBAR] Auto-triggering login...");
-      // Small timeout to prevent state update loops if authentication is still finalizing
       const timer = setTimeout(() => {
         login();
-      }, 500);
+      }, 800);
       return () => clearTimeout(timer);
     }
-  }, [isConnected, isLoggedIn, isLoading, login]);
+  }, [isConnected, isLoggedIn, isLoading, login, autoLoginAttemptedRef]);
 
   // Close search when clicking outside
   useEffect(() => {
@@ -130,7 +133,16 @@ export function DashboardTopbar({ searchQuery, setSearchQuery, isSidebarOpen, to
       </AnimatePresence>
 
       {/* Actions */}
-      <div className="flex items-center justify-end gap-2 lg:flex-1 lg:gap-4">
+      <div className="flex items-center justify-end gap-2 lg:flex-1 lg:gap-3">
+        {isConnected && !isLoggedIn && (
+          <LoginButton
+            isLoggedIn={isLoggedIn}
+            isLoading={isLoading}
+            onLogin={login}
+            onLogout={logout}
+            className="hidden sm:inline-flex"
+          />
+        )}
         <WalletButton
           isConnected={isConnected}
           isLoading={isLoading && !isConnected}
@@ -140,6 +152,40 @@ export function DashboardTopbar({ searchQuery, setSearchQuery, isSidebarOpen, to
           className="shadow-sm"
         />
       </div>
+
+      {/* Auth Error Banner */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-24 right-4 z-50 max-w-md rounded-2xl border border-rose-200 bg-rose-50/95 p-4 text-rose-800 shadow-2xl backdrop-blur-md"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <div className="flex-1 space-y-2">
+                <p className="text-xs font-bold leading-relaxed">{error}</p>
+                {isConnected && !isLoggedIn && (
+                  <button
+                    onClick={login}
+                    disabled={isLoading}
+                    className="rounded-xl bg-rose-600 px-3 py-1.5 text-[11px] font-black text-white hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {isLoading ? "Signing..." : "Retry Sign & Login"}
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => setError(null)}
+                className="rounded-lg p-1 text-rose-400 hover:bg-rose-100 hover:text-rose-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

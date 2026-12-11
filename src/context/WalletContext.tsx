@@ -20,6 +20,8 @@ interface WalletContextType {
   setWalletAddress: (val: string | null) => void;
   setIsConnected: (val: boolean) => void;
   ensureInstance: () => PeraWalletConnect | null;
+  isLoggingInRef: React.MutableRefObject<boolean>;
+  autoLoginAttemptedRef: React.MutableRefObject<boolean>;
 }
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
@@ -32,6 +34,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   
   const peraWalletRef = useRef<PeraWalletConnect | null>(null);
+  const isLoggingInRef = useRef<boolean>(false);
+  const autoLoginAttemptedRef = useRef<boolean>(false);
 
   const ensureInstance = useCallback(() => {
     if (!peraWalletRef.current && typeof window !== "undefined") {
@@ -78,8 +82,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     try {
       const newAccounts = await instance.connect();
       if (newAccounts.length > 0) {
+        autoLoginAttemptedRef.current = false;
         setWalletAddress(newAccounts[0]!);
         setIsConnected(true);
+
+        instance.connector?.on("disconnect", () => {
+          setWalletAddress(null);
+          setIsConnected(false);
+          setIsLoggedIn(false);
+          autoLoginAttemptedRef.current = false;
+          localStorage.removeItem("auth_token");
+        });
       }
     } catch (err: any) {
       if (err?.data?.type !== "CONNECT_MODAL_CLOSED") {
@@ -99,6 +112,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       try { await instance.disconnect(); } catch (e) {}
     }
     localStorage.removeItem("auth_token");
+    autoLoginAttemptedRef.current = false;
+    isLoggingInRef.current = false;
     setWalletAddress(null);
     setIsConnected(false);
     setIsLoggedIn(false);
@@ -119,7 +134,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setIsLoggedIn,
       setWalletAddress,
       setIsConnected,
-      ensureInstance
+      ensureInstance,
+      isLoggingInRef,
+      autoLoginAttemptedRef
     }}>
       {children}
     </WalletContext.Provider>

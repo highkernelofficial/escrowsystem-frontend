@@ -6,10 +6,11 @@ const nextConfig: NextConfig = {
   // algosdk v3 is ESM-only — must be transpiled by Next.js webpack
   transpilePackages: ["algosdk"],
   async rewrites() {
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
     return [
       {
         source: "/api/backend/:path*",
-        destination: "https://lianoid-jung-nonappendicular.ngrok-free.dev/:path*",
+        destination: `${backendUrl}/:path*`,
       },
     ];
   },

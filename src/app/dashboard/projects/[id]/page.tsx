@@ -30,10 +30,10 @@ export default function ProjectDetailPage() {
             "Content-Type": "application/json"
           }
         });
-        
+
         // Handle 403/401 (Expired session or invalid token)
         if ((response.status === 403 || response.status === 401) && token) {
-          console.warn(`⚠️ [DETAILS] Received ${response.status} with token. Retrying anonymously...`);
+          console.warn(` [DETAILS] Received ${response.status} with token. Retrying anonymously...`);
           response = await fetch(fetchUrl, {
             headers: {
               "ngrok-skip-browser-warning": "true",
@@ -52,7 +52,7 @@ export default function ProjectDetailPage() {
 
         const data: ProjectWithMilestonesResponse = await response.json();
         console.log("✅ [DETAILS API SUCCESS] Raw Response Data:", data);
-        
+
         // Map backend response to frontend Project type
         const mappedProject: Project = {
           id: data.project.id,

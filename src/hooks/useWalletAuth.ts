@@ -24,9 +24,15 @@ export function useWalletAuth() {
     setIsLoading,
     setError,
     setIsLoggedIn,
+    isLoggingInRef,
+    autoLoginAttemptedRef,
   } = context;
 
   const login = useCallback(async () => {
+    if (isLoggingInRef.current) {
+      console.log("⏳ [AUTH] Login already in progress, skipping duplicate call.");
+      return;
+    }
     console.log("LOGIN FUNCTION CALLED");
 
     const peraWallet = ensureInstance();
@@ -39,6 +45,8 @@ export function useWalletAuth() {
       return;
     }
 
+    isLoggingInRef.current = true;
+    autoLoginAttemptedRef.current = true;
     setIsLoading(true);
     setError(null);
     console.log("🔐 [AUTH] Starting login process for wallet:", walletAddress);
@@ -66,7 +74,7 @@ export function useWalletAuth() {
       let signatureBase64: string;
 
       try {
-        const signDataResponse = await peraWallet.signData(
+        const signPromise = peraWallet.signData(
           [
             {
               data: encodedMessage,
@@ -75,6 +83,15 @@ export function useWalletAuth() {
           ],
           walletAddress
         );
+
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Wallet signature request timed out. Please open Pera Wallet and tap 'Sign & Login' to try again.")),
+            90000
+          )
+        );
+
+        const signDataResponse = await Promise.race([signPromise, timeoutPromise]);
 
         if (!signDataResponse || !signDataResponse[0]) {
           throw new Error("No signature returned from Pera Wallet");
@@ -144,9 +161,10 @@ export function useWalletAuth() {
         setError(err?.message || "Signing failed or user rejected the request");
       }
     } finally {
+      isLoggingInRef.current = false;
       setIsLoading(false);
     }
-  }, [walletAddress, ensureInstance, setIsLoading, setError, setIsLoggedIn]);
+  }, [walletAddress, ensureInstance, setIsLoading, setError, setIsLoggedIn, isLoggingInRef, autoLoginAttemptedRef]);
 
   return {
     walletAddress: context.walletAddress,
@@ -154,6 +172,8 @@ export function useWalletAuth() {
     isLoggedIn: context.isLoggedIn,
     isLoading: context.isLoading,
     error: context.error,
+    setError: context.setError,
+    autoLoginAttemptedRef: context.autoLoginAttemptedRef,
     connectWallet: context.connectWallet,
     login,
     logout: context.logout,

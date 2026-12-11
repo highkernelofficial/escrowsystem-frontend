@@ -10,7 +10,7 @@ import { ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
 import { buildUrl } from "@/config/api";
 
 export default function OwnedProjectDetailPage() {
-  const { isConnected, isLoggedIn, setIsLoggedIn } = useWalletAuth();
+  const { isConnected, isLoggedIn, setIsLoggedIn, login, isLoading: authLoading, error: authError } = useWalletAuth();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
@@ -94,6 +94,29 @@ export default function OwnedProjectDetailPage() {
         title="Project Management"
         description="To manage your project milestones and escrow funds, please connect your Pera Wallet."
       />
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <div className="flex h-[70vh] flex-col items-center justify-center gap-6 text-center px-4">
+        <h2 className="text-3xl font-black text-slate-900">Sign to Authenticate</h2>
+        <p className="max-w-md text-slate-500 font-bold">
+          Your wallet is connected. Please sign the verification message in Pera Wallet to view this project.
+        </p>
+        {authError && (
+          <p className="max-w-md rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">
+            {authError}
+          </p>
+        )}
+        <button
+          onClick={login}
+          disabled={authLoading}
+          className="rounded-2xl bg-indigo-500 px-10 py-4 text-sm font-black text-white shadow-xl hover:bg-indigo-600 disabled:opacity-50"
+        >
+          {authLoading ? "Signing..." : "Sign to Authenticate"}
+        </button>
+      </div>
     );
   }
 

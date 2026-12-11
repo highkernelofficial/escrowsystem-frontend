@@ -22,7 +22,8 @@ export default function DashboardPage() {
     isLoggedIn,
     setIsLoggedIn,
     login,
-    isLoading: authLoading
+    isLoading: authLoading,
+    error: authError
   } = useWalletAuth();
   const view = searchParams.get("view") ?? "all";
   const { searchQuery, setSearchQuery } = useSearch();
@@ -113,17 +114,6 @@ export default function DashboardPage() {
     fetchProjects();
   }, [view, isConnected, isLoggedIn]);
 
-  // 🔄 Auto-trigger login when on private views and connected but not logged in
-  useEffect(() => {
-    if ((view === "owned" || view === "work") && isConnected && !isLoggedIn && !authLoading) {
-      console.log("🔄 [PAGE] Auto-triggering login...");
-      const timer = setTimeout(() => {
-        login();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [view, isConnected, isLoggedIn, authLoading, login]);
-
   const filteredProjects = useMemo(() => {
     return allProjects.filter((project) => {
       const matchesSearch =
@@ -170,9 +160,14 @@ export default function DashboardPage() {
           <RefreshCw className="h-10 w-10" />
         </div>
         <h2 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Authentication Required</h2>
-        <p className="max-w-md text-slate-500 font-bold mb-10 leading-relaxed text-lg">
+        <p className="max-w-md text-slate-500 font-bold mb-6 leading-relaxed text-lg">
           Your wallet is connected, but your session has expired. Please sign a verification message to securely access your data.
         </p>
+        {authError && (
+          <p className="max-w-md mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">
+            {authError}
+          </p>
+        )}
         <button
           onClick={login}
           disabled={authLoading}
